@@ -104,7 +104,7 @@ final json = target?.toJson();
 
 - `Overlay` + `Listener` の透明な全面オーバーレイでタップを奪い、`WidgetsBinding.hitTestInView` の経路から
   RenderObject → Element → Widget を引く。Widget Inspector / `debugCreator` は使わないので release でも動く。
-- `id` は `FeedpulseTarget(id:)` のみ。無い場合は `path`（ウィジェット型名と `ValueKey` の連なり）、
+- `id` は `FeedpulseTarget(id:)` のみ。無い場合は `path`（祖先と対象ウィジェットの型名の連なり。`ValueKey` の値は個人データになりうるため含まない）、
   `label`（Semantics / Text / Icon.semanticLabel）で補う。型名は `--obfuscate` で変わるため、本番では `FeedpulseTarget` を推奨。
 - `TextField` などの入力値（`EditableText`）は読まない。入力欄を指した場合と、`FeedpulseTarget` 配下に入力欄がある場合は `label` も返さない。
   `FeedpulseTarget(includeLabel: false)` で個別に止められる。
