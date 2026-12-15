@@ -17,7 +17,10 @@ void expectValidTarget(FeedpulseTargetData t, {int maxLabel = 80}) {
     if (json.containsKey(k)) expect(json[k], isA<String>());
   }
   if (json['label'] != null) {
-    expect((json['label']! as String).runes.length, lessThanOrEqualTo(maxLabel));
+    expect(
+      (json['label']! as String).runes.length,
+      lessThanOrEqualTo(maxLabel),
+    );
   }
   if (json['rect'] != null) {
     final r = json['rect']! as Map<String, Object?>;
@@ -35,9 +38,8 @@ class _Harness extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Column(children: children),
-      );
+  Widget build(BuildContext context) =>
+      Scaffold(body: Column(children: children));
 }
 
 void main() {
@@ -53,19 +55,25 @@ void main() {
 
   Future<void> startPick(WidgetTester tester) async {
     final ctx = tester.element(find.byType(Scaffold));
-    unawaited(picker.pick(ctx).then((v) {
-      picked = v;
-      done = true;
-    }));
+    unawaited(
+      picker.pick(ctx).then((v) {
+        picked = v;
+        done = true;
+      }),
+    );
     await tester.pump();
   }
 
   testWidgets('FeedpulseTarget の id は内部の連続空白を畳まない', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(id: '  checkout  button  ', child: Text('購入する')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [
+            FeedpulseTarget(id: '  checkout  button  ', child: Text('購入する')),
+          ],
+        ),
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('購入する'));
     await tester.pump();
@@ -75,17 +83,21 @@ void main() {
 
   testWidgets('FeedpulseTarget の id が target.id に入る', (tester) async {
     var pressed = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(
-          id: 'checkout_button',
-          child: ElevatedButton(
-            onPressed: () => pressed++,
-            child: const Text('購入する'),
-          ),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            FeedpulseTarget(
+              id: 'checkout_button',
+              child: ElevatedButton(
+                onPressed: () => pressed++,
+                child: const Text('購入する'),
+              ),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
 
     await startPick(tester);
     expect(picker.isPicking, isTrue);
@@ -110,11 +122,11 @@ void main() {
   });
 
   testWidgets('明示 ID が無いとき path / label で補う', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        Text('ようこそ', key: ValueKey('welcome')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(children: [Text('ようこそ', key: ValueKey('welcome'))]),
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('ようこそ'));
     await tester.pump();
@@ -127,14 +139,18 @@ void main() {
   });
 
   testWidgets('path に ValueKey の値（個人データになりうる）を含めない', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        Container(
-          key: const ValueKey('secret@example.com'),
-          child: const Text('ようこそ', key: ValueKey('user-42')),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            Container(
+              key: const ValueKey('secret@example.com'),
+              child: const Text('ようこそ', key: ValueKey('user-42')),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('ようこそ'));
     await tester.pump();
@@ -146,18 +162,22 @@ void main() {
   });
 
   testWidgets('Semantics ラベルを使う', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        Semantics(
-          label: '閉じる',
-          child: const SizedBox(
-            width: 80,
-            height: 40,
-            child: ColoredBox(color: Colors.red),
-          ),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            Semantics(
+              label: '閉じる',
+              child: const SizedBox(
+                width: 80,
+                height: 40,
+                child: ColoredBox(color: Colors.red),
+              ),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
     await startPick(tester);
     await tester.tapAt(const Offset(40, 20));
     await tester.pump();
@@ -168,11 +188,13 @@ void main() {
     picker = FeedpulseTargetPicker(
       limits: const FeedpulseTargetLimits(maxLabel: 5),
     );
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(id: 'long', child: Text('あいうえおかきくけこ')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [FeedpulseTarget(id: 'long', child: Text('あいうえおかきくけこ'))],
+        ),
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('あいうえおかきくけこ'));
     await tester.pump();
@@ -183,19 +205,25 @@ void main() {
   testWidgets('TextField の入力値・obscureText を取得しない', (tester) async {
     final plain = TextEditingController(text: 'my-plain-input-value');
     final secret = TextEditingController(text: 'p@ssw0rd-SECRET');
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(
-          id: 'email_field',
-          child: TextField(controller: plain),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            FeedpulseTarget(
+              id: 'email_field',
+              child: TextField(controller: plain),
+            ),
+            FeedpulseTarget(
+              id: 'password_field',
+              child: TextField(controller: secret, obscureText: true),
+            ),
+            TextField(
+              controller: TextEditingController(text: 'no-id-field-value'),
+            ),
+          ],
         ),
-        FeedpulseTarget(
-          id: 'password_field',
-          child: TextField(controller: secret, obscureText: true),
-        ),
-        TextField(controller: TextEditingController(text: 'no-id-field-value')),
-      ]),
-    ));
+      ),
+    );
 
     final fields = find.byType(TextField);
     for (var i = 0; i < 3; i++) {
@@ -216,19 +244,26 @@ void main() {
     }
   });
 
-  testWidgets('入力欄を含む FeedpulseTarget の周囲を指してもラベルを返さない',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(
-          id: 'form',
-          child: Column(children: [
-            const Text('メールアドレス'),
-            TextField(controller: TextEditingController(text: 'secret-value')),
-          ]),
+  testWidgets('入力欄を含む FeedpulseTarget の周囲を指してもラベルを返さない', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            FeedpulseTarget(
+              id: 'form',
+              child: Column(
+                children: [
+                  const Text('メールアドレス'),
+                  TextField(
+                    controller: TextEditingController(text: 'secret-value'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('メールアドレス'));
     await tester.pump();
@@ -238,11 +273,15 @@ void main() {
   });
 
   testWidgets('includeLabel: false ならラベルを返さない', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(id: 'x', includeLabel: false, child: Text('非公開')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [
+            FeedpulseTarget(id: 'x', includeLabel: false, child: Text('非公開')),
+          ],
+        ),
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('非公開'));
     await tester.pump();
@@ -252,11 +291,15 @@ void main() {
 
   testWidgets('cancel() で null を返しオーバーレイを外す', (tester) async {
     var pressed = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(children: [
-        ElevatedButton(onPressed: () => pressed++, child: const Text('go')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Harness(
+          children: [
+            ElevatedButton(onPressed: () => pressed++, child: const Text('go')),
+          ],
+        ),
+      ),
+    );
     await startPick(tester);
     picker.cancel();
     await tester.pump();
@@ -268,15 +311,17 @@ void main() {
   });
 
   testWidgets('画面名: 引数が無ければ ModalRoute の名前', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      initialRoute: '/checkout',
-      onGenerateRoute: (settings) => MaterialPageRoute<void>(
-        settings: settings,
-        builder: (_) => const _Harness(children: [
-          FeedpulseTarget(id: 'a', child: Text('A')),
-        ]),
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: '/checkout',
+        onGenerateRoute: (settings) => MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const _Harness(
+            children: [FeedpulseTarget(id: 'a', child: Text('A'))],
+          ),
+        ),
       ),
-    ));
+    );
     await startPick(tester);
     await tester.tap(find.text('A'));
     await tester.pump();
@@ -285,11 +330,13 @@ void main() {
 
   testWidgets('画面名: 顧客が渡した名前を優先', (tester) async {
     picker = FeedpulseTargetPicker(screen: 'CheckoutScreen');
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(id: 'a', child: Text('A')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [FeedpulseTarget(id: 'a', child: Text('A'))],
+        ),
+      ),
+    );
     await startPick(tester);
     await tester.tap(find.text('A'));
     await tester.pump();
@@ -297,11 +344,13 @@ void main() {
   });
 
   testWidgets('再度 pick するとき前の選択はキャンセルされる', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: _Harness(children: [
-        FeedpulseTarget(id: 'a', child: Text('A')),
-      ]),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [FeedpulseTarget(id: 'a', child: Text('A'))],
+        ),
+      ),
+    );
     final ctx = tester.element(find.byType(Scaffold));
     final first = picker.pick(ctx);
     await tester.pump();
@@ -333,11 +382,13 @@ void main() {
         ),
         screen: 's' * 600,
       );
-      await tester.pumpWidget(MaterialApp(
-        home: _Harness(children: [
-          FeedpulseTarget(id: 'i' * 300, child: Text('l' * 300)),
-        ]),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: _Harness(
+            children: [FeedpulseTarget(id: 'i' * 300, child: Text('l' * 300))],
+          ),
+        ),
+      );
       await startPick(tester);
       await tester.tap(find.byType(Text).first);
       await tester.pump();
@@ -385,7 +436,10 @@ void main() {
       expect(json['id'], 'a' * 127);
       expect(json['label'], 'label');
       expect(FeedpulseTargetData(id: '  a  b\nc  ').toJson()['id'], 'a  bc');
-      expect(FeedpulseTargetData(id: '${'a' * 126}😀').toJson()['id'], '${'a' * 126}😀');
+      expect(
+        FeedpulseTargetData(id: '${'a' * 126}😀').toJson()['id'],
+        '${'a' * 126}😀',
+      );
     });
     test('null を含めず rect は x/y/w/h', () {
       const t = FeedpulseTargetData(
