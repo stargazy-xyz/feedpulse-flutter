@@ -450,6 +450,19 @@ void main() {
       expect(picked!.toJson()['screen'], url);
     });
 
+    test('http / https 以外の scheme に見える screen は省く', () {
+      for (final screen in ['Settings:Profile', ' myapp://home ', '\u0085myapp:x', 'MYAPP:x']) {
+        expect(sanitizeTargetScreen(screen), isNull);
+        expect(
+          FeedpulseTargetData(screen: screen).toJson().containsKey('screen'),
+          isFalse,
+        );
+      }
+      for (final screen in ['Settings', 'https://example.com/a:b', '/a:b', '設定: 通知', 'http:foo']) {
+        expect(sanitizeTargetScreen(screen), screen);
+      }
+    });
+
     test('UTF-16 長で切る（サロゲートペアを割らない）', () {
       final out = sanitizeTargetString('😀' * 5, 5)!;
       expect(out.length, 4);
