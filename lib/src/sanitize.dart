@@ -85,10 +85,12 @@ String? sanitizeTargetScreen(
 ]) {
   if (input == null || max <= 0) return null;
   final cleaned = input.replaceAll(_serverControlChars, '').trim();
-  if (_urlShape.hasMatch(cleaned)) {
-    return cleaned.length <= FeedpulseTargetLimits.serverMaxUrlScreen
-        ? cleaned
-        : null;
-  }
+  if (_urlShape.hasMatch(cleaned)) return _withinUrlLimit(cleaned);
+  // C1 制御文字などを除くと URL 形になる値も、切らずに URL 形として扱う。
+  final full = sanitizeTargetString(input, input.length);
+  if (full != null && _urlShape.hasMatch(full)) return _withinUrlLimit(full);
   return sanitizeTargetString(input, max);
 }
+
+String? _withinUrlLimit(String value) =>
+    value.length <= FeedpulseTargetLimits.serverMaxUrlScreen ? value : null;

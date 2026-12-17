@@ -430,6 +430,7 @@ void main() {
       }
       final long = '/${'a' * 600}';
       expect(sanitizeTargetScreen(' \n$long\u0000 ', 100), long);
+      expect(sanitizeTargetScreen('\u0080$long'), long);
     });
 
     testWidgets('ピッカー経由の URL 形 screen は切らない', (tester) async {
