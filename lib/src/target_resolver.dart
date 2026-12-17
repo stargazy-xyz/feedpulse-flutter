@@ -79,6 +79,7 @@ FeedpulseTargetData? resolveTargetAt({
   final id = sanitizeTargetId(explicitId, maxId);
   final path = _buildPath(chosenElement, maxPath);
   // 上限超過で省いた id があるときは、path が無くても他の項目を返す。
+  // （整えた後に空でない id があるかは、元の長さを上限にして確かめる。maxId が 0 以下なら id は使わない。）
   final idOverLimit =
       id == null &&
       maxId > 0 &&

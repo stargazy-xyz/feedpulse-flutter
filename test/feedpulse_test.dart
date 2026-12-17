@@ -425,6 +425,8 @@ void main() {
 
     testWidgets('maxPath が 0 以下でも ID があれば返す', (tester) async {
       for (final maxPath in [0, -1]) {
+        picked = null;
+        done = false;
         picker = FeedpulseTargetPicker(
           limits: FeedpulseTargetLimits(maxPath: maxPath),
         );
@@ -438,9 +440,24 @@ void main() {
         await startPick(tester);
         await tester.tap(find.text('対象'), warnIfMissed: false);
         await tester.pump();
+        expect(done, isTrue, reason: 'maxPath: $maxPath');
         expect(picked!.id, 'ok', reason: 'maxPath: $maxPath');
         expect(picked!.path, isNull);
       }
+    });
+
+    testWidgets('path も ID も無ければ返さない', (tester) async {
+      picker = FeedpulseTargetPicker(
+        limits: const FeedpulseTargetLimits(maxPath: 0),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: _Harness(children: [Text('対象')])),
+      );
+      await startPick(tester);
+      await tester.tap(find.text('対象'), warnIfMissed: false);
+      await tester.pump();
+      expect(done, isTrue);
+      expect(picked, isNull);
     });
 
     testWidgets('path が無く ID が上限超過でも他の項目は返す', (tester) async {
