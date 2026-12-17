@@ -34,10 +34,7 @@ class FeedpulseTargetData {
   /// `context.auto.target` にそのまま載せられる JSON。null の項目は含めない。
   Map<String, Object?> toJson() {
     final sanitizedId = sanitizeTargetId(id);
-    final sanitizedScreen = sanitizeTargetString(
-      screen,
-      FeedpulseTargetLimits.serverMaxScreen,
-    );
+    final sanitizedScreen = sanitizeTargetScreen(screen);
     final sanitizedPath = sanitizeTargetString(
       path,
       FeedpulseTargetLimits.serverMaxPath,

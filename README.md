@@ -108,6 +108,7 @@ final json = target?.toJson();
   `label`（Semantics / Text / Icon.semanticLabel）で補う。型名は `--obfuscate` で変わるため、本番では `FeedpulseTarget` を推奨。
 - `TextField` などの入力値（`EditableText`）は読まない。入力欄を指した場合と、`FeedpulseTarget` 配下に入力欄がある場合は `label` も返さない。
   `FeedpulseTarget(includeLabel: false)` で個別に止められる。
+- URL 形（`http://`・`https://`・`/` 始まり）の `screen` は、サーバーがマスクしてから 512 文字に切るため SDK では切らない（`maxScreen` は適用しない）。2048 文字を超える場合は `screen` を省く。
 - `label` は先頭 `FeedpulseTargetLimits.maxLabel`（既定 80）文字。制御文字は除去する。
 - `rect` は View 内の論理ピクセル。`platform` は `flutter`。
 

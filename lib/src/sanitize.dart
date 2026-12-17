@@ -2,6 +2,7 @@
 /// screen 512 / id 128 / path 512 / label 200（UTF-16 長）。
 /// サーバーは screen・id・path が上限を超えると target ごと捨て、label だけは切り詰める。
 /// SDK は捨てられないよう、送信前にいずれも上限内へ切り詰める（SDK 独自の方針）。
+/// URL 形の screen だけは切らない（[sanitizeTargetScreen]）。
 /// rect の絶対値 1,000,000 以下という制約は SDK 独自で、サーバーは有限値であることだけを確認する。
 class FeedpulseTargetLimits {
   const FeedpulseTargetLimits({
@@ -12,6 +13,10 @@ class FeedpulseTargetLimits {
   });
 
   static const int serverMaxScreen = 512;
+
+  /// URL 形（`http(s)://`・`/` 始まり）の画面名の上限。サーバーがマスク後に
+  /// [serverMaxScreen] へ切るので SDK では切らない。
+  static const int serverMaxUrlScreen = 2048;
   static const int serverMaxId = 128;
   static const int serverMaxPath = 512;
   static const int serverMaxLabel = 200;
@@ -67,3 +72,25 @@ String? sanitizeTargetString(String? input, int max) {
   final text = out.toString().trimRight();
   return text.isEmpty ? null : text;
 }
+
+final RegExp _serverControlChars = RegExp(r'[\x00-\x1f\x7f]');
+final RegExp _urlShape = RegExp(r'^(/|https?://)', caseSensitive: false);
+
+/// 画面名。URL 形（`http://`・`https://`・`/` 始まり）は、サーバーがセグメント数の一致で
+/// マスクしてから切るので切らずに返し、[FeedpulseTargetLimits.serverMaxUrlScreen] を超える
+/// ときは null。それ以外は [max] を上限に [sanitizeTargetString] と同じ扱い。
+String? sanitizeTargetScreen(
+  String? input, [
+  int max = FeedpulseTargetLimits.serverMaxScreen,
+]) {
+  if (input == null || max <= 0) return null;
+  final cleaned = input.replaceAll(_serverControlChars, '').trim();
+  if (_urlShape.hasMatch(cleaned)) return _withinUrlLimit(cleaned);
+  // C1 制御文字などを除くと URL 形になる値も、切らずに URL 形として扱う。
+  final full = sanitizeTargetString(input, input.length);
+  if (full != null && _urlShape.hasMatch(full)) return _withinUrlLimit(full);
+  return sanitizeTargetString(input, max);
+}
+
+String? _withinUrlLimit(String value) =>
+    value.length <= FeedpulseTargetLimits.serverMaxUrlScreen ? value : null;
