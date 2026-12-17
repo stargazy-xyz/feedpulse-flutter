@@ -1,8 +1,8 @@
-## 未リリース
+## 0.3.1
 
 - 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
 - `http` / `https` 以外の scheme に見える `target.screen`（`Settings:Profile` など）を省くように修正（送るとサーバーが `target` ごと捨てる）。
-- URL 形（`http(s)://`・`/` 始まり）の `target.screen` を SDK で 512 に切らないように修正（サーバーのマスク後に切られる）。2048 を超える場合は `screen` を省く。
+- URL 形（`http(s)://`・`/` 始まり）の `target.screen` を SDK で 512 に切らないように修正（サーバーのマスク後に切られる）。2048 を超える場合は `screen` を省く。この上限は `FeedpulseTargetLimits.serverMaxUrlScreen`（URL 形には `maxScreen` を適用しない）。
 
 ## 0.3.0
 
