@@ -1,7 +1,7 @@
-## 未リリース
+## 0.3.1
 
 - `http` / `https` 以外の scheme に見える `target.screen`（`Settings:Profile` など）を省くように修正（送るとサーバーが `target` ごと捨てる）。
-- URL 形（`http(s)://`・`/` 始まり）の `target.screen` を SDK で 512 に切らないように修正（サーバーのマスク後に切られる）。2048 を超える場合は `screen` を省く。
+- URL 形（`http(s)://`・`/` 始まり）の `target.screen` を SDK で 512 に切らないように修正（サーバーのマスク後に切られる）。2048 を超える場合は `screen` を省く。この上限は `FeedpulseTargetLimits.serverMaxUrlScreen`（URL 形には `maxScreen` を適用しない）。
 
 ## 0.3.0
 
