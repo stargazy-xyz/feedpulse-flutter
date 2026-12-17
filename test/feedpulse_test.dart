@@ -423,6 +423,49 @@ void main() {
       expect(picked!.path, isNotNull);
     });
 
+    testWidgets('maxPath が 0 以下でも ID があれば返す', (tester) async {
+      for (final maxPath in [0, -1]) {
+        picker = FeedpulseTargetPicker(
+          limits: FeedpulseTargetLimits(maxPath: maxPath),
+        );
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: _Harness(
+              children: [FeedpulseTarget(id: 'ok', child: Text('対象'))],
+            ),
+          ),
+        );
+        await startPick(tester);
+        await tester.tap(find.text('対象'), warnIfMissed: false);
+        await tester.pump();
+        expect(picked!.id, 'ok', reason: 'maxPath: $maxPath');
+        expect(picked!.path, isNull);
+      }
+    });
+
+    testWidgets('path が無く ID が上限超過でも他の項目は返す', (tester) async {
+      picker = FeedpulseTargetPicker(
+        limits: const FeedpulseTargetLimits(maxId: 5, maxPath: 0),
+        screen: 'home',
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: _Harness(
+            children: [FeedpulseTarget(id: 'too-long', child: Text('対象'))],
+          ),
+        ),
+      );
+      await startPick(tester);
+      await tester.tap(find.text('対象'));
+      await tester.pump();
+      final t = picked!;
+      expect(t.id, isNull);
+      expect(t.path, isNull);
+      expect(t.screen, 'home');
+      expect(t.label, '対象');
+      expect(t.rect, isNotNull);
+    });
+
     test('toJson は screen / path / label もサーバー上限に切り詰める', () {
       final json = FeedpulseTargetData(
         screen: 's' * 600,

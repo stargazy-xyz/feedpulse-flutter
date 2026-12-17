@@ -1,5 +1,6 @@
 ## 未リリース
 
+- `FeedpulseTargetLimits.maxPath` を 0 以下にすると、ピッカーが例外で該当箇所を返さない問題を修正（`path` を省いて返す。`id` が上限超過で省かれる場合も、他の項目は返す）。
 - 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
 
 ## 0.3.1
