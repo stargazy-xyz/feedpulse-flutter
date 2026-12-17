@@ -413,6 +413,42 @@ void main() {
       expect((json['label']! as String).length, 200);
     });
 
+    test('URL 形の screen は切らず、2048 を超えると省く', () {
+      for (final prefix in [
+        '/',
+        'https://example.com/',
+        'HTTP://example.com/',
+      ]) {
+        final exact = prefix + 'a' * (2048 - prefix.length);
+        expect(FeedpulseTargetData(screen: exact).toJson()['screen'], exact);
+        expect(
+          FeedpulseTargetData(screen: '${exact}a')
+              .toJson()
+              .containsKey('screen'),
+          isFalse,
+        );
+      }
+      final long = '/${'a' * 600}';
+      expect(sanitizeTargetScreen(' \n$long\u0000 ', 100), long);
+    });
+
+    testWidgets('ピッカー経由の URL 形 screen は切らない', (tester) async {
+      final url = 'https://example.com/${'a' * 600}';
+      picker = FeedpulseTargetPicker(screen: url);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: _Harness(
+            children: [FeedpulseTarget(id: 'a', child: Text('A'))],
+          ),
+        ),
+      );
+      await startPick(tester);
+      await tester.tap(find.text('A'));
+      await tester.pump();
+      expect(picked!.screen, url);
+      expect(picked!.toJson()['screen'], url);
+    });
+
     test('UTF-16 長で切る（サロゲートペアを割らない）', () {
       final out = sanitizeTargetString('😀' * 5, 5)!;
       expect(out.length, 4);

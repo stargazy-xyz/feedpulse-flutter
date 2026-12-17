@@ -85,7 +85,7 @@ FeedpulseTargetData? resolveTargetAt({
   if (id == null && path == null) return null;
 
   return FeedpulseTargetData(
-    screen: sanitizeTargetString(
+    screen: sanitizeTargetScreen(
       screen,
       math.min(limits.maxScreen, FeedpulseTargetLimits.serverMaxScreen),
     ),
