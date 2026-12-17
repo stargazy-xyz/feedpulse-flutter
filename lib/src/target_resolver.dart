@@ -74,15 +74,18 @@ FeedpulseTargetData? resolveTargetAt({
   }
 
   final maxPath = math.min(limits.maxPath, FeedpulseTargetLimits.serverMaxPath);
-  final id = explicit is RenderFeedpulseTarget
-      ? sanitizeTargetId(
-          explicit.id,
-          math.min(limits.maxId, FeedpulseTargetLimits.serverMaxId),
-        )
-      : null;
+  final explicitId = explicit is RenderFeedpulseTarget ? explicit.id : null;
+  final maxId = math.min(limits.maxId, FeedpulseTargetLimits.serverMaxId);
+  final id = sanitizeTargetId(explicitId, maxId);
   final path = _buildPath(chosenElement, maxPath);
-  // id も path も無い target は送らない（SDK 独自の方針。サーバーは捨てない）。
-  if (id == null && path == null) return null;
+  // 上限超過で省いた id があるときは、path が無くても他の項目を返す。
+  // （整えた後に空でない id があるかは、元の長さを上限にして確かめる。maxId が 0 以下なら id は使わない。）
+  final idOverLimit =
+      id == null &&
+      maxId > 0 &&
+      sanitizeTargetId(explicitId, explicitId?.length ?? 0) != null;
+  // それ以外で id も path も無い target は送らない（SDK 独自の方針。サーバーは捨てない）。
+  if (id == null && path == null && !idOverLimit) return null;
 
   return FeedpulseTargetData(
     screen: sanitizeTargetScreen(
@@ -219,6 +222,7 @@ String? _labelFromAncestors(Element start) {
 String _typeName(Widget widget) => widget.runtimeType.toString();
 
 String? _buildPath(Element chosen, int max) {
+  if (max <= 0) return null;
   final names = <String>[];
   chosen.visitAncestorElements((e) {
     final w = e.widget;
