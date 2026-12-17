@@ -393,7 +393,7 @@ void main() {
       await tester.tap(find.byType(Text).first);
       await tester.pump();
       final t = picked!;
-      expect(t.id!.length, 128);
+      expect(t.id, isNull);
       expect(t.label!.length, 200);
       expect(t.screen!.length, 512);
       expect(t.path!.length, lessThanOrEqualTo(512));
@@ -408,7 +408,7 @@ void main() {
         label: 'l' * 300,
       ).toJson();
       expect((json['screen']! as String).length, 512);
-      expect((json['id']! as String).length, 128);
+      expect(json.containsKey('id'), isFalse);
       expect((json['path']! as String).length, 512);
       expect((json['label']! as String).length, 200);
     });
@@ -491,10 +491,16 @@ void main() {
   });
 
   group('FeedpulseTargetData.toJson', () {
-    test('直接指定された ID もサーバー上限に収める', () {
+    test('制御文字と前後の空白を除いて 128 以内の ID はそのまま送る', () {
+      final id = 'i' * 128;
+      expect(FeedpulseTargetData(id: ' \u0001$id  ').toJson()['id'], id);
+      expect(sanitizeTargetId('abcd', 3), isNull);
+    });
+
+    test('直接指定された ID はサーバー上限を超えると省く', () {
       final target = FeedpulseTargetData(id: '${'a' * 127}😀', label: 'label');
       final json = target.toJson();
-      expect(json['id'], 'a' * 127);
+      expect(json.containsKey('id'), isFalse);
       expect(json['label'], 'label');
       expect(FeedpulseTargetData(id: '  a  b\nc  ').toJson()['id'], 'a  bc');
       expect(

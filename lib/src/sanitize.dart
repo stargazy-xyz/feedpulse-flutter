@@ -1,7 +1,8 @@
 /// `target` の上限。サーバー（web `packages/shared/src/context.ts` の `MAX_TARGET_*`）の上限:
 /// screen 512 / id 128 / path 512 / label 200（UTF-16 長）。
 /// サーバーは screen・id・path が上限を超えると target ごと捨て、label だけは切り詰める。
-/// SDK は捨てられないよう、送信前にいずれも上限内へ切り詰める（SDK 独自の方針）。
+/// SDK は捨てられないよう、送信前に screen・path・label を上限内へ切り詰め、
+/// 上限を超える id は省く（切り詰めると別の要素の id と衝突しうる）。
 /// URL 形の screen だけは切らない（[sanitizeTargetScreen]）。
 /// rect の絶対値 1,000,000 以下という制約は SDK 独自で、サーバーは有限値であることだけを確認する。
 class FeedpulseTargetLimits {
@@ -32,24 +33,15 @@ class FeedpulseTargetLimits {
 final RegExp _controlChars = RegExp(r'[\u0000-\u001F\u007F-\u009F  ]');
 final RegExp _spaces = RegExp(r'\s+');
 
-/// サーバーの ID 正規化に合わせ、内部の空白は変えず UTF-16 長を制限する。
+/// サーバーの ID 正規化に合わせ、内部の空白は変えない。UTF-16 長が [max] を超えるときは
+/// 切り詰めず null。
 String? sanitizeTargetId(
   String? input, [
   int max = FeedpulseTargetLimits.serverMaxId,
 ]) {
   if (input == null || max <= 0) return null;
-  final cleaned = input.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '').trim();
-  if (cleaned.isEmpty) return null;
-  if (cleaned.length <= max) return cleaned;
-  final out = StringBuffer();
-  var length = 0;
-  for (final rune in cleaned.runes) {
-    final units = rune > 0xffff ? 2 : 1;
-    if (length + units > max) break;
-    out.writeCharCode(rune);
-    length += units;
-  }
-  return out.toString().trimRight();
+  final cleaned = input.replaceAll(_serverControlChars, '').trim();
+  return cleaned.isEmpty || cleaned.length > max ? null : cleaned;
 }
 
 /// 制御文字を空白に置き、空白を畳み、UTF-16 長 [max] 以内に切る（rune 単位で切る）。空なら null。
