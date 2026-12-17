@@ -400,6 +400,29 @@ void main() {
       expect(t.platform, 'flutter');
     });
 
+    testWidgets('maxId を超える内側の ID は省き、祖先の ID は使わない', (tester) async {
+      picker = FeedpulseTargetPicker(
+        limits: const FeedpulseTargetLimits(maxId: 5),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: _Harness(
+            children: [
+              FeedpulseTarget(
+                id: 'outer',
+                child: FeedpulseTarget(id: 'too-long', child: Text('内側')),
+              ),
+            ],
+          ),
+        ),
+      );
+      await startPick(tester);
+      await tester.tap(find.text('内側'));
+      await tester.pump();
+      expect(picked!.id, isNull);
+      expect(picked!.path, isNotNull);
+    });
+
     test('toJson は screen / path / label もサーバー上限に切り詰める', () {
       final json = FeedpulseTargetData(
         screen: 's' * 600,
@@ -494,6 +517,10 @@ void main() {
     test('制御文字と前後の空白を除いて 128 以内の ID はそのまま送る', () {
       final id = 'i' * 128;
       expect(FeedpulseTargetData(id: ' \u0001$id  ').toJson()['id'], id);
+    });
+
+    test('指定した上限を超える ID は切り詰めず省く', () {
+      expect(sanitizeTargetId('abc', 3), 'abc');
       expect(sanitizeTargetId('abcd', 3), isNull);
     });
 
