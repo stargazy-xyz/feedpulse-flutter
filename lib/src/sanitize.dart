@@ -76,9 +76,18 @@ String? sanitizeTargetString(String? input, int max) {
 final RegExp _serverControlChars = RegExp(r'[\x00-\x1f\x7f]');
 final RegExp _urlShape = RegExp(r'^(/|https?://)', caseSensitive: false);
 
+final RegExp _scheme = RegExp(r'^([A-Za-z][A-Za-z0-9+.-]*):');
+
+bool _hasForeignScheme(String screen) {
+  final scheme = _scheme.firstMatch(screen)?.group(1)?.toLowerCase();
+  return scheme != null && scheme != 'http' && scheme != 'https';
+}
+
 /// 画面名。URL 形（`http://`・`https://`・`/` 始まり）は、サーバーがセグメント数の一致で
 /// マスクしてから切るので切らずに返し、[FeedpulseTargetLimits.serverMaxUrlScreen] を超える
-/// ときは null。それ以外は [max] を上限に [sanitizeTargetString] と同じ扱い。
+/// ときは null。それ以外は [max] を上限に [sanitizeTargetString] と同じ扱いで、
+/// http / https 以外の scheme に見える値（`Settings:Profile` など）は、サーバーが
+/// target ごと捨てるので null。
 String? sanitizeTargetScreen(
   String? input, [
   int max = FeedpulseTargetLimits.serverMaxScreen,
@@ -89,7 +98,8 @@ String? sanitizeTargetScreen(
   // C1 制御文字などを除くと URL 形になる値も、切らずに URL 形として扱う。
   final full = sanitizeTargetString(input, input.length);
   if (full != null && _urlShape.hasMatch(full)) return _withinUrlLimit(full);
-  return sanitizeTargetString(input, max);
+  final name = sanitizeTargetString(input, max);
+  return name != null && _hasForeignScheme(name) ? null : name;
 }
 
 String? _withinUrlLimit(String value) =>
