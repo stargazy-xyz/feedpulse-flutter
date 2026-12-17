@@ -1,3 +1,7 @@
+## 未リリース
+
+- 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
+
 ## 0.3.1
 
 - `http` / `https` 以外の scheme に見える `target.screen`（`Settings:Profile` など）を省くように修正（送るとサーバーが `target` ごと捨てる）。
