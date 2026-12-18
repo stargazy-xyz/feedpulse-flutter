@@ -24,6 +24,8 @@ flutter test
 dart pub publish --dry-run
 ```
 
+`pubspec.yaml` の `environment.flutter` を満たす Flutter で実行する。`flutter`・`dart` が asdf の shim で、既定のバージョンが制約より古いときは、コマンドの前に `ASDF_FLUTTER_VERSION=<制約を満たす版>`（`asdf list flutter` で確認）を付ける。
+
 `--dry-run` は警告 0 が条件。`dart format` は変更したファイルだけに実行する（`lib`・`test` 全体に掛けると無関係なファイルまで整形される）。変更前の内容が未整形のファイルは、変更ファイルに限っても全体が整形されるため適用しない（`git show origin/main:<file> | dart format --output=none --set-exit-if-changed` が失敗するものが該当する）。上記が見るのは Dart のみなので、`ios/`・`android/` を変えたときは実機・実アプリで確認し、確認できなかったことは PR に書く。
 
 ## API 契約
