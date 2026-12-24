@@ -1,8 +1,8 @@
 ---
 name: ocr-delegate-reviewer
-description: Open Code Review のデリゲーションモードで差分をレビューする。モデルを Opus 5.5 / medium に固定するため、コードレビューは必ずこのエージェントに委譲する
+description: Open Code Review のデリゲーションモードで差分をレビューする。モデルを Opus 5.6 / medium に固定するため、コードレビューは必ずこのエージェントに委譲する
 tools: Read, Glob, Grep, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 ---
 
