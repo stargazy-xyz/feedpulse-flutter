@@ -130,7 +130,7 @@ dart pub publish --dry-run
 
 ### E2E（iOS シミュレーター）
 
-`example/` アプリのピッカー操作を、`@e2e-dev/mobile` で iOS シミュレーターに対して検証する（`e2e/`。Node `^22.22.3` または `>=24.8.0` と Xcode が必要）。Feedpulse のサーバーへ接続する「送信」は対象外。
+`example/` アプリのピッカー操作を、`@e2e-dev/mobile` で iOS シミュレーターに対して検証する（`e2e/`。Node は `e2e/package.json` の `engines`（`^22.24.0 || ^24.24.0 || >=26.15.1`）に合わせ、Xcode が必要）。Feedpulse のサーバーへ接続する「送信」は対象外。
 
 ```bash
 cd example && flutter build ios --simulator && xcrun simctl install booted build/ios/iphonesimulator/Runner.app
