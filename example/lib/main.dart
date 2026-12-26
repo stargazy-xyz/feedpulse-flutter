@@ -64,9 +64,13 @@ class _HomePageState extends State<HomePage> {
         setState(() => _result = "slug 'bug' のフォームが無い");
         return;
       }
+      final subject = form.blocks.firstWhere(
+        (b) => b.label == '件名',
+        orElse: () => form.blocks.first,
+      );
       final receipt = await Feedpulse.submit(
         formId: form.id,
-        fields: {'title': 'サンプルからの送信'},
+        fields: {subject.id: 'サンプルからの送信'},
         target: _target,
       );
       setState(() => _result = '送信済み: ${receipt.id}');

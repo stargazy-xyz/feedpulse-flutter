@@ -104,6 +104,7 @@ class FeedpulseClient {
   FeedpulseConfig? _config;
   FeedpulseException? _lastError;
   Future<void>? _cacheLoad;
+  int _configRefreshGeneration = 0;
 
   String get _cacheKey => 'config|$_base|$publicKey';
 
@@ -159,6 +160,7 @@ class FeedpulseClient {
   /// 前回値も無ければ例外。
   Future<FeedpulseConfig> refreshConfig() async {
     await _ensureCacheLoaded();
+    final generation = ++_configRefreshGeneration;
     try {
       final res = await _authed(
         'GET',
@@ -180,6 +182,9 @@ class FeedpulseClient {
         );
       }
       final fresh = FeedpulseConfig(forms: forms, fetchedAt: _now());
+      if (generation != _configRefreshGeneration) {
+        return _config ?? fresh;
+      }
       _config = fresh;
       _lastError = null;
       try {
@@ -195,6 +200,11 @@ class FeedpulseClient {
       }
       return fresh;
     } on FeedpulseException catch (e) {
+      if (generation != _configRefreshGeneration) {
+        final current = _config;
+        if (current != null) return current;
+        rethrow;
+      }
       _lastError = e;
       final cached = _config;
       if (cached != null) return _config = cached.asStale();
@@ -433,18 +443,16 @@ class FeedpulseClient {
   ) async {
     final env = await _environment();
     var refreshed = false;
-    var forceNew = false;
     while (true) {
-      final token = await _ensureSession(forceNew: forceNew);
+      final token = await _ensureSession(forceNew: false);
       try {
         return await _call(method, pathAndQuery, body, token, env);
       } on FeedpulseException catch (e) {
         switch (e.code) {
           case FeedpulseErrorCode.invalidSession:
-            _session = null;
+            if (_session?.token == token) _session = null;
             if (refreshed) rethrow;
             refreshed = true;
-            forceNew = true;
           case FeedpulseErrorCode.appNotRegistered ||
               FeedpulseErrorCode.attestationFailed:
             _session = null;

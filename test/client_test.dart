@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -42,6 +43,95 @@ FeedpulseResponse fxResponse(String name) {
       '${e.key}'.toLowerCase(): '${e.value}',
   };
   return FeedpulseResponse(r['status']! as int, headers, jsonEncode(r['body']));
+}
+
+FeedpulseResponse configWithFormVersion(int version) {
+  final base = fxResponse('config-ok');
+  final body = jsonDecode(base.body) as Map<String, Object?>;
+  final forms = body['forms']! as List;
+  final form = Map<String, Object?>.from(forms.first as Map);
+  form['version'] = version;
+  forms[0] = form;
+  return FeedpulseResponse(base.status, base.headers, jsonEncode(body));
+}
+
+FeedpulseResponse sessionWithToken(
+  String token, {
+  int expiresAt = 1700000900,
+}) => FeedpulseResponse(
+  200,
+  fxResponse('session-ok-play-integrity').headers,
+  jsonEncode({'session': token, 'expiresAt': expiresAt}),
+);
+
+/// config 取得の遅延と応答を呼び出し順で制御する（FakeServer の config キューは使わない）。
+class StaggeredConfigTransport implements FeedpulseTransport {
+  StaggeredConfigTransport(this._inner);
+  final FeedpulseTransport _inner;
+  final List<Future<void> Function()> _configDelays = [];
+  final List<Object> _configResponses = [];
+  int _configCalls = 0;
+
+  void planConfigFetches({
+    required List<Future<void> Function()> delays,
+    required List<Object> responses,
+  }) {
+    assert(delays.length == responses.length);
+    _configDelays
+      ..clear()
+      ..addAll(delays);
+    _configResponses
+      ..clear()
+      ..addAll(responses);
+    _configCalls = 0;
+  }
+
+  @override
+  Future<FeedpulseResponse> send(FeedpulseRequest request) async {
+    if (request.method == 'GET' && request.url.path == '/v1/config') {
+      final i = _configCalls++;
+      if (i < _configDelays.length) {
+        await _configDelays[i]();
+      }
+      if (i < _configResponses.length) {
+        final r = _configResponses[i];
+        if (r is Exception) throw r;
+        return r as FeedpulseResponse;
+      }
+    }
+    return _inner.send(request);
+  }
+}
+
+/// 1 件目の config だけ遅らせ、古い Bearer には `invalid_session` を返す。
+class InvalidSessionRaceTransport implements FeedpulseTransport {
+  InvalidSessionRaceTransport(
+    this._inner, {
+    required this.staleToken,
+    required this.lateConfig,
+    this.onConfig,
+  });
+
+  final FeedpulseTransport _inner;
+  final String staleToken;
+  final Future<void> lateConfig;
+  final void Function()? onConfig;
+  int _configCalls = 0;
+
+  @override
+  Future<FeedpulseResponse> send(FeedpulseRequest request) async {
+    if (request.method == 'GET' && request.url.path == '/v1/config') {
+      onConfig?.call();
+      final i = _configCalls++;
+      if (i == 0) await lateConfig;
+      final auth =
+          request.headers['authorization'] ?? request.headers['Authorization'];
+      if (auth == 'Bearer $staleToken') {
+        return fxResponse('config-session-expired');
+      }
+    }
+    return _inner.send(request);
+  }
 }
 
 class FakeAttestor implements AppAttestor {
@@ -300,6 +390,112 @@ void main() {
       final h = make();
       await Future.wait([h.client.refreshConfig(), h.client.refreshConfig()]);
       expect(h.server.to(sessionRoute), hasLength(1));
+    });
+
+    test('並行 refreshConfig では後から始めた取得だけが反映される', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final transport = StaggeredConfigTransport(inner);
+      final releaseSlow = Completer<void>();
+      transport.planConfigFetches(
+        delays: [() => releaseSlow.future, () async {}],
+        responses: [configWithFormVersion(3), configWithFormVersion(4)],
+      );
+      final st = MemoryConfigStore();
+      final h = make(server: inner, store: st);
+      final slowClient = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        store: st,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz0',
+      );
+      final slow = slowClient.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      final fresh = await slowClient.refreshConfig();
+      expect(fresh.form('bug')!.version, 4);
+      releaseSlow.complete();
+      final stale = await slow;
+      expect(stale.form('bug')!.version, 4);
+      final cached = await st.read(
+        'config|https://ingest.example.test|pk_example',
+      );
+      expect(cached, contains('"version":4'));
+    });
+
+    test('古い refreshConfig が失敗しても新しい取得を stale にしない', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final transport = StaggeredConfigTransport(inner);
+      final releaseSlow = Completer<void>();
+      transport.planConfigFetches(
+        delays: [() => releaseSlow.future, () async {}],
+        responses: [const SocketException('network'), fxResponse('config-ok')],
+      );
+      final st = MemoryConfigStore();
+      final h = make(server: inner, store: st);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        store: st,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz1',
+      );
+      final slow = client.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      final fresh = await client.refreshConfig();
+      expect(fresh.isStale, isFalse);
+      expect(client.lastError, isNull);
+      releaseSlow.complete();
+      final slowResult = await slow;
+      expect(slowResult.isStale, isFalse);
+      expect(client.config!.isStale, isFalse);
+      expect(client.lastError, isNull);
+    });
+
+    test('遅延した invalid_session が新しいセッションを破棄しない', () async {
+      const t1 = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJleGFtcGxlIn0.c2lnbmF0dXJl';
+      const t2 = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJyZWZlc2hlZCJ9.c2lnbmF0dXJl';
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, sessionWithToken(t1))
+        ..on(sessionRoute, sessionWithToken(t2))
+        ..on(configRoute, fxResponse('config-ok'))
+        ..on(configRoute, fxResponse('config-ok'));
+      final releaseLateInvalid = Completer<void>();
+      var configHits = 0;
+      final routed = InvalidSessionRaceTransport(
+        inner,
+        staleToken: t1,
+        lateConfig: releaseLateInvalid.future,
+        onConfig: () => configHits++,
+      );
+      final h = make(server: inner);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: routed,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz2',
+      );
+      final late = client.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      final ok = await client.refreshConfig();
+      expect(ok.isStale, isFalse);
+      releaseLateInvalid.complete();
+      await late;
+      expect(inner.to(sessionRoute), hasLength(2));
+      expect(configHits, greaterThanOrEqualTo(2));
     });
 
     test('invalid_session → 取り直して 1 回だけやり直す', () async {

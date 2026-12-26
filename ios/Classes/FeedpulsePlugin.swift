@@ -81,9 +81,14 @@ public class FeedpulsePlugin: NSObject, FlutterPlugin {
                     ])
                     return
                 }
-                // 保存した鍵が使えない（復元・端末移行など）。捨てて新しい鍵で attestation に進む。
-                UserDefaults.standard.removeObject(forKey: Self.keyIdDefaultsKey)
-                self.attestNewKey(service: service, hash: hash, result: result)
+                if AppAttestKeyPolicy.isInvalidKey(error) {
+                    // 保存した鍵が端末側で無効（復元・端末移行など）。捨てて新しい鍵で attestation に進む。
+                    UserDefaults.standard.removeObject(forKey: Self.keyIdDefaultsKey)
+                    self.attestNewKey(service: service, hash: hash, result: result)
+                    return
+                }
+                // 一時的な失敗では鍵を残してエラーを返す（iOS SDK と同じ）。
+                result(FlutterError(code: "app_attest_failed", message: error?.localizedDescription, details: nil))
             }
             return
         }
