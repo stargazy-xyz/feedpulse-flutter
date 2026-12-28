@@ -183,7 +183,9 @@ class FeedpulseClient {
       }
       final fresh = FeedpulseConfig(forms: forms, fetchedAt: _now());
       if (generation != _configRefreshGeneration) {
-        return _config ?? fresh;
+        final current = _config;
+        if (current != null && !current.isStale) return current;
+        return fresh;
       }
       _config = fresh;
       _lastError = null;
