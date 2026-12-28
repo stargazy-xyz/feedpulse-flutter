@@ -427,6 +427,53 @@ void main() {
       expect(cached, contains('"version":4'));
     });
 
+    test('先に始めた refresh が後続の取得中に成功しても stale キャッシュを返さない', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final st = MemoryConfigStore();
+      final seeded = configWithFormVersion(1);
+      await st.write(
+        'config|https://ingest.example.test|pk_example',
+        jsonEncode({
+          'fetchedAt': 0,
+          'forms': [
+            for (final f in (jsonDecode(seeded.body) as Map)['forms'] as List)
+              f,
+          ],
+        }),
+      );
+      final releaseSecond = Completer<void>();
+      final startSecond = Completer<void>();
+      final transport = StaggeredConfigTransport(inner);
+      transport.planConfigFetches(
+        delays: [
+          () => startSecond.future,
+          () => releaseSecond.future,
+        ],
+        responses: [configWithFormVersion(3), configWithFormVersion(4)],
+      );
+      final h = make(server: inner, store: st);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        store: st,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz9',
+      );
+      final first = client.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      unawaited(client.refreshConfig());
+      startSecond.complete();
+      final firstResult = await first;
+      expect(firstResult.form('bug')!.version, 3);
+      expect(firstResult.isStale, isFalse);
+      releaseSecond.complete();
+    });
+
     test('古い refreshConfig が失敗しても新しい取得を stale にしない', () async {
       final inner = FakeServer()
         ..on(challengeRoute, fxResponse('challenge-ok'))
