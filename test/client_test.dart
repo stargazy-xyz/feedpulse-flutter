@@ -447,10 +447,7 @@ void main() {
       final startSecond = Completer<void>();
       final transport = StaggeredConfigTransport(inner);
       transport.planConfigFetches(
-        delays: [
-          () => startSecond.future,
-          () => releaseSecond.future,
-        ],
+        delays: [() => startSecond.future, () => releaseSecond.future],
         responses: [configWithFormVersion(3), configWithFormVersion(4)],
       );
       final h = make(server: inner, store: st);
