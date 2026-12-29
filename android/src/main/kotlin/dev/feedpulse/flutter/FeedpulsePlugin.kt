@@ -17,7 +17,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Feedpulse のネイティブ側。アプリ証明（Play Integrity）、端末情報、config の保存を Dart に提供する。
  * 実機の Play Integrity 動作は CI では検証していない。
  */
-class FeedpulsePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class FeedpulsePlugin internal constructor(
+    private val playIntegrity: PlayIntegrityTokenClient,
+) : FlutterPlugin, MethodChannel.MethodCallHandler {
+    constructor() : this(DefaultPlayIntegrityTokenClient)
+
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
 
@@ -74,14 +78,16 @@ class FeedpulsePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 // Play Integrity の Task コールバックはメイン以外でも走り得る。Flutter への返信は main で 1 回だけ行う。
                 val reply = MainThreadOnceResult(result)
                 try {
-                    IntegrityManagerFactory.create(context)
-                        .requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(challenge).build())
-                        .addOnSuccessListener {
-                            reply.success(mapOf("type" to "play_integrity", "token" to it.token()))
-                        }
-                        .addOnFailureListener {
-                            reply.error("play_integrity_failed", it.message, null)
-                        }
+                    playIntegrity.request(
+                        context,
+                        challenge,
+                        onSuccess = { token ->
+                            reply.success(mapOf("type" to "play_integrity", "token" to token))
+                        },
+                        onFailure = { message ->
+                            reply.error("play_integrity_failed", message, null)
+                        },
+                    )
                 } catch (e: Exception) {
                     reply.error("play_integrity_failed", e.message, null)
                 }
@@ -110,6 +116,30 @@ class FeedpulsePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     private fun prefs() = context.getSharedPreferences("dev.feedpulse", Context.MODE_PRIVATE)
+}
+
+/** Play Integrity のトークン要求。テストでは差し替える。 */
+internal fun interface PlayIntegrityTokenClient {
+    fun request(
+        context: Context,
+        challenge: String,
+        onSuccess: (String) -> Unit,
+        onFailure: (String?) -> Unit,
+    )
+}
+
+internal object DefaultPlayIntegrityTokenClient : PlayIntegrityTokenClient {
+    override fun request(
+        context: Context,
+        challenge: String,
+        onSuccess: (String) -> Unit,
+        onFailure: (String?) -> Unit,
+    ) {
+        IntegrityManagerFactory.create(context)
+            .requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(challenge).build())
+            .addOnSuccessListener { onSuccess(it.token()) }
+            .addOnFailureListener { onFailure(it.message) }
+    }
 }
 
 /** MethodChannel の返事をメインスレッドで 1 回だけ返す。 */
