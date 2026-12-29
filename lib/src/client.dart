@@ -108,6 +108,10 @@ class FeedpulseClient {
   Future<void>? _cacheLoad;
   int _configRefreshGeneration = 0;
 
+  /// 公開状態に反映した最後の取得（成功か失敗）の世代と、失敗ならその理由。
+  int _configAppliedGeneration = 0;
+  FeedpulseException? _configAppliedError;
+
   String get _cacheKey => 'config|$_base|$publicKey';
 
   /// 直近の config。保存値から復元したものや通信失敗後の前回値は `isStale == true`。
@@ -184,13 +188,14 @@ class FeedpulseClient {
         );
       }
       final fresh = FeedpulseConfig(forms: forms, fetchedAt: _now());
-      if (generation != _configRefreshGeneration) {
+      if (generation < _configAppliedGeneration) {
+        // より新しい取得の結果を反映済みなら上書きしない。
         final current = _config;
-        if (current != null && !current.isStale) return current;
-        _config = fresh;
-        _lastError = null;
-        return fresh;
+        if (current != null) return current;
+        throw _configAppliedError!;
       }
+      _configAppliedGeneration = generation;
+      _configAppliedError = null;
       _config = fresh;
       _lastError = null;
       await _writeConfigCache(fresh, forms, generation);
@@ -201,6 +206,8 @@ class FeedpulseClient {
         if (current != null) return current;
         rethrow;
       }
+      _configAppliedGeneration = generation;
+      _configAppliedError = e;
       _lastError = e;
       final cached = _config;
       if (cached != null) return _config = cached.asStale();
@@ -213,7 +220,7 @@ class FeedpulseClient {
     List<FeedpulseForm> forms,
     int generation,
   ) async {
-    if (generation != _configRefreshGeneration) return;
+    if (generation != _configAppliedGeneration) return;
     final payload = jsonEncode({
       'fetchedAt': fresh.fetchedAt.millisecondsSinceEpoch,
       'forms': [for (final f in forms) f.toJson()],
@@ -231,7 +238,7 @@ class FeedpulseClient {
           // 壊れた保存値は上書きしてよい。
         }
       }
-      if (generation != _configRefreshGeneration) return;
+      if (generation != _configAppliedGeneration) return;
       await _store.write(_cacheKey, payload);
     } catch (_) {
       // 保存に失敗しても取得済みの config は返す（キャッシュなので無くても動く）。

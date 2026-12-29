@@ -4,7 +4,7 @@
 
 - `FeedpulseTargetLimits.maxPath` を 0 以下にすると、ピッカーが例外で該当箇所を返さない問題を修正（`path` を省く。`FeedpulseTarget` の `id` がある要素は、`id` が上限超過で省かれる場合も他の項目を返す）。
 - 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
-- 並行する `refreshConfig` で、より新しい取得が進行中でも、先に通信に成功した呼び出しは取得した設定を返し、公開中の設定が無いか古い場合は公開状態も更新する。
+- 並行する `refreshConfig` で、より新しい取得が進行中でも、先に通信に成功した取得は公開状態に反映する（より新しい取得の成功・失敗を反映済みなら上書きしない）。
 - ディスクキャッシュの書き込みは `fetchedAt` が既存より新しいときだけ行う（並行・複数クライアントでの巻き戻しを抑える）。
 - ターゲット解決: `View` 単位の Element ルートを使う。`RenderFeedpulseTarget` は Element マップに無くても `id` / `rect` を返す。
 - `FeedpulseTargetPicker`: 未マウントの context を拒否し、オーバーレイ破棄時に `cancel` する。

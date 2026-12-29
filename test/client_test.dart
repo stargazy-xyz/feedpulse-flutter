@@ -471,6 +471,65 @@ void main() {
       releaseSecond.complete();
     });
 
+    for (final newerFails in [false, true]) {
+      test(
+        newerFails
+            ? '新しい取得の失敗を反映した後の古い成功は失敗状態を消さない'
+            : '新鮮な前回値があっても、進行中の新しい取得より先の成功を公開する',
+        () async {
+          final inner = FakeServer()
+            ..on(challengeRoute, fxResponse('challenge-ok'))
+            ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+          final transport = StaggeredConfigTransport(inner);
+          final releaseOlder = Completer<void>();
+          final releaseNewer = Completer<void>();
+          transport.planConfigFetches(
+            delays: [
+              () async {},
+              () => releaseOlder.future,
+              () => releaseNewer.future,
+            ],
+            responses: [
+              configWithFormVersion(1),
+              configWithFormVersion(3),
+              newerFails
+                  ? const SocketException('network')
+                  : configWithFormVersion(4),
+            ],
+          );
+          final h = make(server: inner);
+          final client = FeedpulseClient(
+            publicKey: 'pk_example',
+            baseUrl: 'https://ingest.example.test/',
+            attestor: h.attestor,
+            transport: transport,
+            store: MemoryConfigStore(),
+            now: h.clock,
+            sleep: (d) async {},
+            newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz5',
+          );
+          await client.refreshConfig();
+          final older = client.refreshConfig();
+          await Future<void>.delayed(Duration.zero);
+          final newer = client.refreshConfig();
+          await Future<void>.delayed(Duration.zero);
+          if (newerFails) {
+            releaseNewer.complete();
+            await newer;
+          }
+          releaseOlder.complete();
+          final result = await older;
+          expect(result.form('bug')!.version, newerFails ? 1 : 3);
+          expect(client.config!.isStale, newerFails);
+          expect(client.lastError, newerFails ? isNotNull : isNull);
+          if (!newerFails) {
+            releaseNewer.complete();
+            await newer;
+          }
+        },
+      );
+    }
+
     test('古い refreshConfig が失敗しても新しい取得を stale にしない', () async {
       final inner = FakeServer()
         ..on(challengeRoute, fxResponse('challenge-ok'))
