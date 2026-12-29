@@ -505,34 +505,6 @@ void main() {
       expect(client.lastError, isNull);
     });
 
-    test('最新世代の refreshConfig 失敗でも fresh な config を stale にしない', () async {
-      final inner = FakeServer()
-        ..on(challengeRoute, fxResponse('challenge-ok'))
-        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
-      final transport = StaggeredConfigTransport(inner);
-      transport.planConfigFetches(
-        delays: [() async {}, () async {}],
-        responses: [fxResponse('config-ok'), const SocketException('network')],
-      );
-      final h = make(server: inner);
-      final client = FeedpulseClient(
-        publicKey: 'pk_example',
-        baseUrl: 'https://ingest.example.test/',
-        attestor: h.attestor,
-        transport: transport,
-        now: h.clock,
-        sleep: (d) async {},
-        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz5',
-      );
-      final fresh = await client.refreshConfig();
-      expect(fresh.isStale, isFalse);
-      final afterFail = await client.refreshConfig();
-      expect(afterFail.isStale, isFalse);
-      expect(afterFail.forms.length, fresh.forms.length);
-      expect(client.config!.isStale, isFalse);
-      expect(client.lastError, isA<FeedpulseException>());
-    });
-
     test('遅延した refresh 成功は _config が stale のときメモリを更新する', () async {
       final inner = FakeServer()
         ..on(challengeRoute, fxResponse('challenge-ok'))
@@ -761,9 +733,9 @@ void main() {
       ]);
 
       h.server.routes[configRoute] = [fxResponse('config-rate-limited')];
-      final afterFail = await h.client.refreshConfig();
-      expect(afterFail.isStale, isFalse);
-      expect(afterFail.form('bug'), isNotNull);
+      final stale = await h.client.refreshConfig();
+      expect(stale.isStale, isTrue);
+      expect(stale.form('bug'), isNotNull);
       expect(h.client.lastError!.code, FeedpulseErrorCode.rateLimited);
       expect(h.client.lastError!.retryAfterSeconds, 30);
     });

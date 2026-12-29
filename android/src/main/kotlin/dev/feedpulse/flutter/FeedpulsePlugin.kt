@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.IntegrityTokenRequest
-import android.os.Handler
-import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -19,7 +17,6 @@ import java.util.TimeZone
 class FeedpulsePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -74,39 +71,20 @@ class FeedpulsePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 try {
                     IntegrityManagerFactory.create(context)
                         .requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(challenge).build())
-                        .addOnSuccessListener { tokenResponse ->
-                            mainHandler.post {
-                                result.success(
-                                    mapOf("type" to "play_integrity", "token" to tokenResponse.token()),
-                                )
-                            }
+                        .addOnSuccessListener {
+                            result.success(mapOf("type" to "play_integrity", "token" to it.token()))
                         }
-                        .addOnFailureListener { error ->
-                            mainHandler.post {
-                                result.error("play_integrity_failed", error.message, null)
-                            }
+                        .addOnFailureListener {
+                            result.error("play_integrity_failed", it.message, null)
                         }
                 } catch (e: Exception) {
                     result.error("play_integrity_failed", e.message, null)
                 }
             }
             "commitAttestation", "resetAttestation" -> result.success(null)
-            "storeRead" -> {
-                val key = call.argument<String>("key")
-                if (key == null) {
-                    result.error("bad_args", "key が無い", null)
-                    return
-                }
-                result.success(prefs().getString(key, null))
-            }
+            "storeRead" -> result.success(prefs().getString(call.argument<String>("key"), null))
             "storeWrite" -> {
-                val key = call.argument<String>("key")
-                val value = call.argument<String>("value")
-                if (key == null || value == null) {
-                    result.error("bad_args", "key または value が無い", null)
-                    return
-                }
-                prefs().edit().putString(key, value).apply()
+                prefs().edit().putString(call.argument<String>("key"), call.argument<String>("value")).apply()
                 result.success(null)
             }
             else -> result.notImplemented()

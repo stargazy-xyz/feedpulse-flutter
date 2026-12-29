@@ -158,9 +158,8 @@ class FeedpulseClient {
     }
   }();
 
-  /// `GET /v1/config` を取りに行く。通信に失敗したら前回値を返し、
-  /// 前回値も無ければ例外。既に stale のキャッシュは stale のまま。
-  /// メモリ上の fresh な取得結果は失敗だけでは stale にしない。
+  /// `GET /v1/config` を取りに行く。通信に失敗したら前回値（`isStale == true`）を返し、
+  /// 前回値も無ければ例外。
   Future<FeedpulseConfig> refreshConfig() async {
     await _ensureCacheLoaded();
     final generation = ++_configRefreshGeneration;
@@ -204,10 +203,7 @@ class FeedpulseClient {
       }
       _lastError = e;
       final cached = _config;
-      if (cached != null) {
-        if (cached.isStale) return _config = cached.asStale();
-        return cached;
-      }
+      if (cached != null) return _config = cached.asStale();
       rethrow;
     }
   }

@@ -33,7 +33,25 @@ FeedpulseTargetData? resolveTargetAt({
 
   final root = _rootElementForView(binding, viewId) ?? binding.rootElement;
   final elements = _elementsFor(root, hit.toSet());
+  return resolveTargetFromHitPath(
+    hit: hit,
+    elements: elements,
+    limits: limits,
+    screen: screen,
+  );
+}
 
+/// ヒットテスト経路と Element マップから `target` を組み立てる（本番とテストで同じ経路）。
+///
+/// Web release などで Element マップに載らない [RenderFeedpulseTarget] があっても、
+/// 経路上の明示 ID を返す。
+@visibleForTesting
+FeedpulseTargetData? resolveTargetFromHitPath({
+  required List<RenderObject> hit,
+  required Map<RenderObject, Element> elements,
+  FeedpulseTargetLimits limits = const FeedpulseTargetLimits(),
+  String? screen,
+}) {
   // 経路は葉 → 根の順。Element ツリーに載らない RenderObject があっても ID は取る。
   RenderFeedpulseTarget? explicit;
   for (final ro in hit) {
