@@ -108,9 +108,8 @@ class FeedpulseClient {
   Future<void>? _cacheLoad;
   int _configRefreshGeneration = 0;
 
-  /// 公開状態に反映した最後の取得（成功か失敗）の世代と、失敗ならその理由。
+  /// 公開状態に反映した最後の取得（成功か失敗）の世代。
   int _configAppliedGeneration = 0;
-  FeedpulseException? _configAppliedError;
 
   String get _cacheKey => 'config|$_base|$publicKey';
 
@@ -198,7 +197,6 @@ class FeedpulseClient {
         return fresh;
       }
       _configAppliedGeneration = generation;
-      _configAppliedError = null;
       _config = fresh;
       _lastError = null;
       await _writeConfigCache(fresh, forms, generation);
@@ -210,7 +208,6 @@ class FeedpulseClient {
         rethrow;
       }
       _configAppliedGeneration = generation;
-      _configAppliedError = e;
       _lastError = e;
       final cached = _config;
       if (cached != null) return _config = cached.asStale();
