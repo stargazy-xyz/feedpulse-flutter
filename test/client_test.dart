@@ -1446,11 +1446,11 @@ void main() {
         validateFields(upload, {
           'u': [upper],
         }),
-        isEmpty,
+        {'u': FieldErrorCode.invalidUpload},
       );
     });
 
-    test('rating は min 定義に従い、省略時の下限は 1', () {
+    test('rating はサーバーと同じく 1 未満を拒否する', () {
       const ratingMinZero = FeedpulseForm(
         id: 'f',
         slug: 's',
@@ -1469,8 +1469,8 @@ void main() {
           ),
         ],
       );
-      expect(validateFields(ratingMinZero, {'r': 0}), isEmpty);
-      expect(validateFields(ratingMinZero, {'r': -1}), {
+      expect(validateFields(ratingMinZero, {'r': 1}), isEmpty);
+      expect(validateFields(ratingMinZero, {'r': 0}), {
         'r': FieldErrorCode.outOfRange,
       });
     });
