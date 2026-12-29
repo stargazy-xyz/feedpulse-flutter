@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+
 import 'attestor.dart';
 import 'config_store.dart';
 import 'errors.dart';
@@ -156,8 +158,9 @@ class FeedpulseClient {
     }
   }();
 
-  /// `GET /v1/config` を取りに行く。通信に失敗したら前回値（`isStale == true`）を返し、
-  /// 前回値も無ければ例外。
+  /// `GET /v1/config` を取りに行く。通信に失敗したら前回値を返し、
+  /// 前回値も無ければ例外。既に stale のキャッシュは stale のまま。
+  /// メモリ上の fresh な取得結果は失敗だけでは stale にしない。
   Future<FeedpulseConfig> refreshConfig() async {
     await _ensureCacheLoaded();
     final generation = ++_configRefreshGeneration;
@@ -185,21 +188,13 @@ class FeedpulseClient {
       if (generation != _configRefreshGeneration) {
         final current = _config;
         if (current != null && !current.isStale) return current;
+        _config = fresh;
+        _lastError = null;
         return fresh;
       }
       _config = fresh;
       _lastError = null;
-      try {
-        await _store.write(
-          _cacheKey,
-          jsonEncode({
-            'fetchedAt': fresh.fetchedAt.millisecondsSinceEpoch,
-            'forms': [for (final f in forms) f.toJson()],
-          }),
-        );
-      } catch (_) {
-        // 保存に失敗しても取得済みの config は返す（キャッシュなので無くても動く）。
-      }
+      await _writeConfigCache(fresh, forms, generation);
       return fresh;
     } on FeedpulseException catch (e) {
       if (generation != _configRefreshGeneration) {
@@ -209,8 +204,41 @@ class FeedpulseClient {
       }
       _lastError = e;
       final cached = _config;
-      if (cached != null) return _config = cached.asStale();
+      if (cached != null) {
+        if (cached.isStale) return _config = cached.asStale();
+        return cached;
+      }
       rethrow;
+    }
+  }
+
+  Future<void> _writeConfigCache(
+    FeedpulseConfig fresh,
+    List<FeedpulseForm> forms,
+    int generation,
+  ) async {
+    if (generation != _configRefreshGeneration) return;
+    final payload = jsonEncode({
+      'fetchedAt': fresh.fetchedAt.millisecondsSinceEpoch,
+      'forms': [for (final f in forms) f.toJson()],
+    });
+    try {
+      final existing = await _store.read(_cacheKey);
+      if (existing != null) {
+        try {
+          final o = jsonDecode(existing) as Map<String, Object?>;
+          final at = DateTime.fromMillisecondsSinceEpoch(
+            (o['fetchedAt']! as num).toInt(),
+          );
+          if (at.isAfter(fresh.fetchedAt)) return;
+        } catch (_) {
+          // 壊れた保存値は上書きしてよい。
+        }
+      }
+      if (generation != _configRefreshGeneration) return;
+      await _store.write(_cacheKey, payload);
+    } catch (_) {
+      // 保存に失敗しても取得済みの config は返す（キャッシュなので無くても動く）。
     }
   }
 
@@ -224,6 +252,7 @@ class FeedpulseClient {
   /// - [formId]: `forms[].id`。
   /// - [fields]: ブロック ID → 値（型は `validateFields` の説明を参照）。
   /// - [target]: ピッカーの結果。フォームが `allowTarget` のときだけ `context.auto.target` に載せる。
+  ///   `allowTarget == false` のときは無言で捨てる（デバッグビルドでは `debugPrint` する）。
   /// - [custom]: `context.custom`（値は String / 有限の num / bool）。
   /// - [idempotencyKey]: 省略すると SDK が生成。アプリ側で再送を管理するときは同じ値を渡す
   ///   （`^[A-Za-z0-9_-]{16,64}$`）。
@@ -286,9 +315,21 @@ class FeedpulseClient {
       );
     }
 
+    final submitForm = form;
+    assert(() {
+      if (target != null && !submitForm.allowTarget) {
+        debugPrint(
+          'Feedpulse: target は allowTarget=false のフォームでは送られません '
+          '(formId=$formId)',
+        );
+      }
+      return true;
+    }());
     final env = await _environment();
     final auto = <String, Object?>{..._deviceContext(env)};
-    if (target != null && form.allowTarget) auto['target'] = target.toJson();
+    if (target != null && submitForm.allowTarget) {
+      auto['target'] = target.toJson();
+    }
     final app = _appContext(env);
     final context = <String, Object?>{
       'auto': auto,

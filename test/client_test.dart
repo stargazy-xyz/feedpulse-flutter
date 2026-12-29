@@ -505,6 +505,115 @@ void main() {
       expect(client.lastError, isNull);
     });
 
+    test('最新世代の refreshConfig 失敗でも fresh な config を stale にしない', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final transport = StaggeredConfigTransport(inner);
+      transport.planConfigFetches(
+        delays: [() async {}, () async {}],
+        responses: [fxResponse('config-ok'), const SocketException('network')],
+      );
+      final h = make(server: inner);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz5',
+      );
+      final fresh = await client.refreshConfig();
+      expect(fresh.isStale, isFalse);
+      final afterFail = await client.refreshConfig();
+      expect(afterFail.isStale, isFalse);
+      expect(afterFail.forms.length, fresh.forms.length);
+      expect(client.config!.isStale, isFalse);
+      expect(client.lastError, isA<FeedpulseException>());
+    });
+
+    test('遅延した refresh 成功は _config が stale のときメモリを更新する', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final transport = StaggeredConfigTransport(inner);
+      final releaseSlow = Completer<void>();
+      transport.planConfigFetches(
+        delays: [() => releaseSlow.future, () async {}],
+        responses: [configWithFormVersion(3), configWithFormVersion(4)],
+      );
+      final st = MemoryConfigStore();
+      await st.write(
+        'config|https://ingest.example.test|pk_example',
+        jsonEncode({
+          'fetchedAt': 0,
+          'forms': [
+            for (final f
+                in (jsonDecode(configWithFormVersion(1).body) as Map)['forms']
+                    as List)
+              f,
+          ],
+        }),
+      );
+      final h = make(server: inner, store: st);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        store: st,
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz3',
+      );
+      expect((await client.loadCachedConfig())!.isStale, isTrue);
+      final slow = client.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      unawaited(client.refreshConfig());
+      releaseSlow.complete();
+      final slowResult = await slow;
+      expect(slowResult.form('bug')!.version, 3);
+      expect(slowResult.isStale, isFalse);
+      expect(client.config!.form('bug')!.version, 3);
+      expect(client.config!.isStale, isFalse);
+    });
+
+    test('古い fetchedAt のストア書き込みはより新しいキャッシュを上書きしない', () async {
+      final st = MemoryConfigStore();
+      final newer = configWithFormVersion(9);
+      await st.write(
+        'config|https://ingest.example.test|pk_example',
+        jsonEncode({
+          'fetchedAt': 9_000,
+          'forms': [
+            for (final f in (jsonDecode(newer.body) as Map)['forms'] as List) f,
+          ],
+        }),
+      );
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'))
+        ..on(configRoute, configWithFormVersion(3));
+      final h = make(server: inner, store: st);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: inner,
+        store: st,
+        now: () => DateTime.fromMillisecondsSinceEpoch(1_000),
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz4',
+      );
+      final cfg = await client.refreshConfig();
+      expect(cfg.form('bug')!.version, 3);
+      final cached = await st.read(
+        'config|https://ingest.example.test|pk_example',
+      );
+      expect(cached, contains('"version":9'));
+    });
+
     test('遅延した invalid_session が新しいセッションを破棄しない', () async {
       const t1 = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJleGFtcGxlIn0.c2lnbmF0dXJl';
       const t2 = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJyZWZlc2hlZCJ9.c2lnbmF0dXJl';
@@ -652,9 +761,9 @@ void main() {
       ]);
 
       h.server.routes[configRoute] = [fxResponse('config-rate-limited')];
-      final stale = await h.client.refreshConfig();
-      expect(stale.isStale, isTrue);
-      expect(stale.form('bug'), isNotNull);
+      final afterFail = await h.client.refreshConfig();
+      expect(afterFail.isStale, isFalse);
+      expect(afterFail.form('bug'), isNotNull);
       expect(h.client.lastError!.code, FeedpulseErrorCode.rateLimited);
       expect(h.client.lastError!.retryAfterSeconds, 30);
     });
@@ -1165,6 +1274,31 @@ void main() {
       },
     );
 
+    test('environment の appId が空なら attestationUnavailable', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(ch, (call) async {
+            if (call.method == 'environment') {
+              return {
+                'platform': 'ios',
+                'appId': '',
+                'os': 'iOS 17',
+                'timezone': 'UTC',
+              };
+            }
+            return null;
+          });
+      await expectLater(
+        NativeAppAttestor().environment(),
+        throwsA(
+          isA<FeedpulseException>().having(
+            (e) => e.code,
+            'code',
+            FeedpulseErrorCode.attestationUnavailable,
+          ),
+        ),
+      );
+    });
+
     test('プラグイン未登録（デスクトップ等）でも environment は FeedpulseException', () async {
       await expectLater(
         NativeAppAttestor().environment(),
@@ -1335,6 +1469,38 @@ void main() {
         }),
         isEmpty,
       );
+      const upper = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA';
+      expect(
+        validateFields(upload, {
+          'u': [upper],
+        }),
+        isEmpty,
+      );
+    });
+
+    test('rating は min 定義に従い、省略時の下限は 1', () {
+      const ratingMinZero = FeedpulseForm(
+        id: 'f',
+        slug: 's',
+        name: 'n',
+        type: 'bug',
+        version: 1,
+        allowTarget: false,
+        blocks: [
+          FeedpulseBlock(
+            id: 'r',
+            type: 'rating',
+            label: 'r',
+            required: false,
+            min: 0,
+            max: 5,
+          ),
+        ],
+      );
+      expect(validateFields(ratingMinZero, {'r': 0}), isEmpty);
+      expect(validateFields(ratingMinZero, {'r': -1}), {
+        'r': FieldErrorCode.outOfRange,
+      });
     });
 
     test('各種別のエラー', () {
