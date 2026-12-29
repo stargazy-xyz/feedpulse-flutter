@@ -189,10 +189,13 @@ class FeedpulseClient {
       }
       final fresh = FeedpulseConfig(forms: forms, fetchedAt: _now());
       if (generation < _configAppliedGeneration) {
-        // より新しい取得の結果を反映済みなら上書きしない。
+        // より新しい取得の結果を反映済みなら上書きしない。ただし公開中の設定が
+        // 無い（新しい取得が失敗した）ときは、成功した応答を使う。
         final current = _config;
         if (current != null) return current;
-        throw _configAppliedError!;
+        _config = fresh;
+        _lastError = null;
+        return fresh;
       }
       _configAppliedGeneration = generation;
       _configAppliedError = null;

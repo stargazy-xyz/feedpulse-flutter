@@ -530,6 +530,39 @@ void main() {
       );
     }
 
+    test('前回値が無く新しい取得が失敗した後でも、古い成功は使う', () async {
+      final inner = FakeServer()
+        ..on(challengeRoute, fxResponse('challenge-ok'))
+        ..on(sessionRoute, fxResponse('session-ok-play-integrity'));
+      final transport = StaggeredConfigTransport(inner);
+      final releaseOlder = Completer<void>();
+      transport.planConfigFetches(
+        delays: [() => releaseOlder.future, () async {}],
+        responses: [configWithFormVersion(3), const SocketException('network')],
+      );
+      final h = make(server: inner);
+      final client = FeedpulseClient(
+        publicKey: 'pk_example',
+        baseUrl: 'https://ingest.example.test/',
+        attestor: h.attestor,
+        transport: transport,
+        store: MemoryConfigStore(),
+        now: h.clock,
+        sleep: (d) async {},
+        newIdempotencyKey: () => 'k3FvQ2mT9xLw8Rz6',
+      );
+      final older = client.refreshConfig();
+      await Future<void>.delayed(Duration.zero);
+      await expectLater(
+        client.refreshConfig(),
+        throwsA(isA<FeedpulseException>()),
+      );
+      releaseOlder.complete();
+      expect((await older).form('bug')!.version, 3);
+      expect(client.config!.form('bug')!.version, 3);
+      expect(client.lastError, isNull);
+    });
+
     test('古い refreshConfig が失敗しても新しい取得を stale にしない', () async {
       final inner = FakeServer()
         ..on(challengeRoute, fxResponse('challenge-ok'))
