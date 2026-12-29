@@ -74,7 +74,7 @@ try {
 - `FeedpulseConfig` / `FeedpulseForm` / `FeedpulseBlock` / `SubmitReceipt`
 - `FeedpulseException`（`code: FeedpulseErrorCode`、`httpStatus`、`fieldErrors`、`identityCode`、`retryAfterSeconds`）。`FeedpulseErrorCode` は契約のエラーコードと、SDK 側の `notConfigured` / `network` / `attestationUnavailable` / `unexpectedResponse`
 - 差し替え口: `AppAttestor`（既定は `NativeAppAttestor`。`DevInsecureAttestor` はローカル開発サーバー専用）、`FeedpulseTransport`、`ConfigStore`
-- `validateFields(form, fields)`: 入力検証。値の型は short_text / long_text / email / select / radio = `String`、number / rating = `num`、checkbox = `List<String>`。image / file は添付のアップロードに未対応で、値はアップロード ID（UUID）の `List<String>`。形式・重複・個数（`maxFiles`）だけを検証する（ファイルの中身・サイズ・種別はサーバーが判定）。
+- `validateFields(form, fields)`: 入力検証。値の型は short_text / long_text / email / select / radio = `String`、number / rating = `num`、checkbox = `List<String>`。image / file は添付のアップロードに未対応で、値はアップロード ID（小文字 UUID）の `List<String>`。形式・重複・個数（`maxFiles`）だけを検証する（ファイルの中身・サイズ・種別はサーバーが判定）。
 
 ### 挙動
 
