@@ -31,41 +31,58 @@ FeedpulseTargetData? resolveTargetAt({
   ];
   if (hit.isEmpty) return null;
 
-  final elements = _elementsFor(binding.rootElement, hit.toSet());
-  if (elements.isEmpty) return null;
+  final root = _rootElementForView(binding, viewId) ?? binding.rootElement;
+  final elements = _elementsFor(root, hit.toSet());
+  return resolveTargetFromHitPath(
+    hit: hit,
+    elements: elements,
+    limits: limits,
+    screen: screen,
+  );
+}
 
-  // 経路は葉 → 根の順。
-  RenderObject? explicit;
+/// ヒットテスト経路と Element マップから `target` を組み立てる（本番とテストで同じ経路）。
+///
+/// Web release などで Element マップに載らない [RenderFeedpulseTarget] があっても、
+/// 経路上の明示 ID を返す。
+@visibleForTesting
+FeedpulseTargetData? resolveTargetFromHitPath({
+  required List<RenderObject> hit,
+  required Map<RenderObject, Element> elements,
+  FeedpulseTargetLimits limits = const FeedpulseTargetLimits(),
+  String? screen,
+}) {
+  // 経路は葉 → 根の順。Element ツリーに載らない RenderObject があっても ID は取る。
+  RenderFeedpulseTarget? explicit;
   for (final ro in hit) {
-    if (ro is RenderFeedpulseTarget && elements.containsKey(ro)) {
+    if (ro is RenderFeedpulseTarget) {
       explicit = ro;
       break;
     }
   }
 
-  RenderObject? chosen = explicit;
-  if (chosen == null) {
-    for (final ro in hit) {
-      if (elements.containsKey(ro)) {
-        chosen = ro;
-        break;
-      }
-    }
-  }
+  RenderObject? chosen = explicit ?? _firstMapped(hit, elements);
   if (chosen == null) return null;
-  final chosenElement = elements[chosen]!;
-  final leafElement = elements[hit.firstWhere(elements.containsKey)]!;
+  final chosenElement = elements[chosen];
+  final leafRo = hit.firstWhere(
+    (ro) => elements.containsKey(ro),
+    orElse: () => chosen,
+  );
+  final leafElement = elements[leafRo];
 
   // 入力欄の上ならラベルは一切返さない。
   final sensitive =
-      _hasEditableAncestor(leafElement) ||
-      _hasEditableAncestor(chosenElement) ||
-      (explicit != null && _containsEditable(chosenElement));
+      chosenElement != null &&
+      leafElement != null &&
+      (_hasEditableAncestor(leafElement) ||
+          _hasEditableAncestor(chosenElement) ||
+          (explicit != null && _containsEditable(chosenElement)));
 
   String? label;
   final allowLabel =
       !sensitive &&
-      !(explicit is RenderFeedpulseTarget && !explicit.includeLabel);
+      !(explicit != null && !explicit.includeLabel) &&
+      chosenElement != null;
   if (allowLabel) {
     label = _findLabel(chosenElement, deep: explicit != null);
     if (label == null && explicit == null) {
@@ -74,10 +91,14 @@ FeedpulseTargetData? resolveTargetAt({
   }
 
   final maxPath = math.min(limits.maxPath, FeedpulseTargetLimits.serverMaxPath);
-  final explicitId = explicit is RenderFeedpulseTarget ? explicit.id : null;
+  final explicitId = explicit?.id;
   final maxId = math.min(limits.maxId, FeedpulseTargetLimits.serverMaxId);
   final id = sanitizeTargetId(explicitId, maxId);
-  final path = _buildPath(chosenElement, maxPath);
+  final path = chosenElement == null
+      ? (explicit != null
+            ? sanitizeTargetString('FeedpulseTarget', maxPath)
+            : null)
+      : _buildPath(chosenElement, maxPath);
   // 上限超過で省いた id があるときは、path が無くても他の項目を返す。
   // （整えた後に空でない id があるかは、元の長さを上限にして確かめる。maxId が 0 以下なら id は使わない。）
   final idOverLimit =
@@ -100,6 +121,35 @@ FeedpulseTargetData? resolveTargetAt({
       math.min(limits.maxLabel, FeedpulseTargetLimits.serverMaxLabel),
     ),
   );
+}
+
+RenderObject? _firstMapped(
+  List<RenderObject> hit,
+  Map<RenderObject, Element> elements,
+) {
+  for (final ro in hit) {
+    if (elements.containsKey(ro)) return ro;
+  }
+  return null;
+}
+
+/// [viewId] の [View] 配下を探す。単一 View では [rootElement] と同じになることが多い。
+Element? _rootElementForView(WidgetsBinding binding, int viewId) {
+  final root = binding.rootElement;
+  if (root == null) return null;
+  Element? matched;
+  void visit(Element element) {
+    if (matched != null) return;
+    if (element.widget is View &&
+        (element.widget as View).view.viewId == viewId) {
+      matched = element;
+      return;
+    }
+    element.visitChildren(visit);
+  }
+
+  visit(root);
+  return matched;
 }
 
 Map<RenderObject, Element> _elementsFor(

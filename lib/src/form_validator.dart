@@ -8,7 +8,7 @@ final _controlAll = RegExp(r'[\x00-\x1f\x7f]');
 final _controlKeepWhitespace = RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]');
 
 final _uuid = RegExp(
-  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 
 const _defaultShortMax = 200;
@@ -21,7 +21,7 @@ const _emailMax = 254;
 ///
 /// 値の型: short_text / long_text / email / select / radio = String、
 /// number / rating = num、checkbox = `List<String>`（`Set` 等は type エラー）。
-/// image / file は添付のアップロードに未対応で、値はアップロード ID（小文字 UUID）の `List<String>`。
+/// image / file は添付のアップロードに未対応で、値はアップロード ID（UUID）の `List<String>`。
 /// 形式・重複・個数だけを見る（ファイルの中身・サイズ・種別の判定はサーバー）。
 Map<String, FieldErrorCode> validateFields(
   FeedpulseForm form,
@@ -85,9 +85,8 @@ FieldErrorCode? _check(FeedpulseBlock b, Object v) {
         return FieldErrorCode.type;
       }
       final n = v;
-      if (n < 1 ||
-          (b.min != null && n < b.min!) ||
-          (b.max != null && n > b.max!)) {
+      final min = b.min ?? 1;
+      if (n < min || (b.max != null && n > b.max!)) {
         return FieldErrorCode.outOfRange;
       }
       return null;

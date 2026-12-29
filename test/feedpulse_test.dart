@@ -81,6 +81,23 @@ void main() {
     expect(picked!.id, 'checkout  button');
   });
 
+  testWidgets('ルート破棄で pick は null で完了する', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: _Harness(
+          children: [FeedpulseTarget(id: 'btn', child: Text('購入する'))],
+        ),
+      ),
+    );
+    await startPick(tester);
+    expect(picker.isPicking, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(done, isTrue);
+    expect(picked, isNull);
+    expect(picker.isPicking, isFalse);
+  });
+
   testWidgets('FeedpulseTarget の id が target.id に入る', (tester) async {
     var pressed = 0;
     await tester.pumpWidget(

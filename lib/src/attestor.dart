@@ -77,6 +77,12 @@ class NativeAppAttestor implements AppAttestor {
           message: 'environment の応答が不正',
         );
       }
+      if (appId.trim().isEmpty) {
+        throw const FeedpulseException(
+          FeedpulseErrorCode.attestationUnavailable,
+          message: 'appId（bundle ID / package name）が空',
+        );
+      }
       return AppEnvironment(
         platform: platform,
         appId: appId,

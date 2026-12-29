@@ -41,6 +41,7 @@ class FeedpulseTargetPicker {
   /// すでに選択中なら、前の選択をキャンセルして新しく始める。
   Future<FeedpulseTargetData?> pick(BuildContext context) {
     cancel();
+    if (!context.mounted) return Future.value(null);
 
     final overlay = Overlay.of(context, rootOverlay: true);
     final viewId = View.of(context).viewId;
@@ -61,10 +62,18 @@ class FeedpulseTargetPicker {
     entry = OverlayEntry(
       builder: (_) => _PickerOverlay(
         key: overlayKey,
+        onDisposed: () {
+          if (identical(_completer, completer)) cancel();
+        },
         onTap: (position) {
           FeedpulseTargetData? data;
           try {
-            data = overlayKey.currentState!.probe(
+            final state = overlayKey.currentState;
+            if (state == null) {
+              finish(null);
+              return;
+            }
+            data = state.probe(
               () => resolveTargetAt(
                 position: position,
                 viewId: viewId,
@@ -104,9 +113,10 @@ class FeedpulseTargetPicker {
 }
 
 class _PickerOverlay extends StatefulWidget {
-  const _PickerOverlay({super.key, required this.onTap});
+  const _PickerOverlay({super.key, required this.onTap, this.onDisposed});
 
   final void Function(Offset globalPosition) onTap;
+  final VoidCallback? onDisposed;
 
   @override
   State<_PickerOverlay> createState() => _PickerOverlayState();
@@ -115,6 +125,12 @@ class _PickerOverlay extends StatefulWidget {
 class _PickerOverlayState extends State<_PickerOverlay> {
   Offset? _down;
   final GlobalKey _layerKey = GlobalKey();
+
+  @override
+  void dispose() {
+    widget.onDisposed?.call();
+    super.dispose();
+  }
 
   /// オーバーレイ自身をヒットテストから外して [body] を実行する。
   T probe<T>(T Function() body) {

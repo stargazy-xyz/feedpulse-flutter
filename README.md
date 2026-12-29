@@ -11,7 +11,12 @@ Feedpulse の Flutter SDK。ヘッドレス（UI・スクリーンショット�
 
 > **利用には Feedpulse への登録が必要。** SDK を使う前に <https://feedpulse.stargazy.xyz/> でアカウントを登録し、プロジェクトを作成して公開鍵（`pk_`）を発行する。さらに、プロジェクトに**アプリを登録**する（iOS: bundle ID と Apple Team ID、Android: package name と署名証明書の SHA-256）。未登録のアプリは `app_not_registered` になる。
 
-要件: Dart `^3.14.2` / Flutter `>=3.50.2`、iOS 15+、Android minSdk 23。
+要件: Dart `^3.14.2` / Flutter `>=3.50.2`、iOS 15+、Android minSdk 23（利用側アプリに **Android Gradle Plugin 9 以上**（組み込み Kotlin）が必要）。
+
+### 対象プラットフォーム
+
+- **送信（アプリ証明）**: iOS / Android のみ。Web・デスクトップでは `attestationUnavailable`。
+- **ヘッドレス API・ピッカー**: Flutter が動く環境で利用可能。Web の release では難読化の影響を受けうるため、本番では `FeedpulseTarget` の明示 ID を推奨する。
 
 ```bash
 flutter pub add feedpulse
@@ -69,7 +74,7 @@ try {
 - `FeedpulseConfig` / `FeedpulseForm` / `FeedpulseBlock` / `SubmitReceipt`
 - `FeedpulseException`（`code: FeedpulseErrorCode`、`httpStatus`、`fieldErrors`、`identityCode`、`retryAfterSeconds`）。`FeedpulseErrorCode` は契約のエラーコードと、SDK 側の `notConfigured` / `network` / `attestationUnavailable` / `unexpectedResponse`
 - 差し替え口: `AppAttestor`（既定は `NativeAppAttestor`。`DevInsecureAttestor` はローカル開発サーバー専用）、`FeedpulseTransport`、`ConfigStore`
-- `validateFields(form, fields)`: 入力検証。値の型は short_text / long_text / email / select / radio = `String`、number / rating = `num`、checkbox = `List<String>`。image / file は添付のアップロードに未対応で、値はアップロード ID（小文字 UUID）の `List<String>`。形式・重複・個数（`maxFiles`）だけを検証する（ファイルの中身・サイズ・種別はサーバーが判定）。
+- `validateFields(form, fields)`: 入力検証。値の型は short_text / long_text / email / select / radio = `String`、number / rating = `num`、checkbox = `List<String>`。image / file は添付のアップロードに未対応で、値はアップロード ID（UUID）の `List<String>`。形式・重複・個数（`maxFiles`）だけを検証する（ファイルの中身・サイズ・種別はサーバーが判定）。
 
 ### 挙動
 
