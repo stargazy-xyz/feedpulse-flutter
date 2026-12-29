@@ -1,5 +1,7 @@
 ## 未リリース
 
+- Android: Play Integrity のコールバックからの返事をメインスレッドで 1 回だけ返す。
+- Android: `storeRead` / `storeWrite` で `key` または `value` が無いときは `bad_args` を返す。
 - 並行 `refreshConfig` で、進行中のより新しい取得があっても、成功した取得が `_config` の stale 状態を更新できる。
 - ディスクキャッシュの書き込みは `fetchedAt` が既存より新しいときだけ行う（並行・複数クライアントでの巻き戻しを抑える）。
 - ターゲット解決: `View` 単位の Element ルートを使う。`RenderFeedpulseTarget` は Element マップに無くても `id` / `rect` を返す。
