@@ -2,6 +2,8 @@
 
 ## 0.3.2
 
+- Android: Play Integrity のコールバックからの返事をメインスレッドで 1 回だけ返す。
+- Android: `storeRead` / `storeWrite` で `key` または `value` が無いときは `bad_args` を返す。
 - `FeedpulseTargetLimits.maxPath` を 0 以下にすると、ピッカーが例外で該当箇所を返さない問題を修正（`path` を省く。`FeedpulseTarget` の `id` がある要素は、`id` が上限超過で省かれる場合も他の項目を返す）。
 - 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
 - 並行する `refreshConfig` で、より新しい取得が進行中でも、先に通信に成功した取得は公開状態に反映する（より新しい取得の成功・失敗を反映済みなら上書きしない）。
