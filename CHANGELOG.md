@@ -1,19 +1,18 @@
-## 未リリース
-
-- Android: Play Integrity のコールバックからの返事をメインスレッドで 1 回だけ返す。
-- Android: `storeRead` / `storeWrite` で `key` または `value` が無いときは `bad_args` を返す。
-- 並行 `refreshConfig` で、進行中のより新しい取得があっても、成功した取得が `_config` の stale 状態を更新できる。
-- ディスクキャッシュの書き込みは `fetchedAt` が既存より新しいときだけ行う（並行・複数クライアントでの巻き戻しを抑える）。
-- ターゲット解決: `View` 単位の Element ルートを使う。`RenderFeedpulseTarget` は Element マップに無くても `id` / `rect` を返す。
-- `FeedpulseTargetPicker`: 未マウントの context を拒否し、オーバーレイ破棄時に `cancel` する。
-- `validateFields`: アップロード ID の UUID を大文字小文字どちらも受理。`rating` の下限は `min` 定義に従う（省略時は 1）。
-- `NativeAppAttestor`: 空の `appId` を `attestationUnavailable` として明確化。
+# Changelog
 
 ## 0.3.2
 
+- Android: Play Integrity のコールバックからの返事をメインスレッドで 1 回だけ返す。
+- Android: `storeRead` / `storeWrite` で `key` または `value` が無いときは `bad_args` を返す。
 - `FeedpulseTargetLimits.maxPath` を 0 以下にすると、ピッカーが例外で該当箇所を返さない問題を修正（`path` を省く。`FeedpulseTarget` の `id` がある要素は、`id` が上限超過で省かれる場合も他の項目を返す）。
 - 128（UTF-16）を超える `target.id` を、切り詰めずに省くように変更（他の項目は送る）。`FeedpulseTargetLimits.maxId` を小さくした場合は、その値を超えると省く。
-- 並行する `refreshConfig` で、より新しい取得が進行中でも、先に通信に成功した呼び出しは取得した設定を返す（古いキャッシュを返さない）。公開状態を更新するのは最新の取得だけ。
+- 並行する `refreshConfig` で、より新しい取得が進行中でも、先に通信に成功した取得は公開状態に反映する（より新しい取得の成功・失敗を反映済みなら上書きしない）。
+- ディスクキャッシュの書き込みは `fetchedAt` が既存より新しいときだけ行う（並行・複数クライアントでの巻き戻しを抑える）。
+- ターゲット解決: `View` 単位の Element ルートを使う。`RenderFeedpulseTarget` は Element マップに無くても `id` / `rect` を返す。
+- `FeedpulseTargetPicker`: 未マウントの context を拒否し、オーバーレイ破棄時に `cancel` する。
+- `NativeAppAttestor`: 空の `appId` を `attestationUnavailable` として明確化。
+- iOS: App Attest の保存鍵は `DCError.invalidKey` のときだけ破棄する。
+- `invalid_session` を受けたとき、別の要求が取り直した新しいセッションを破棄しないように修正。
 
 ## 0.3.1
 
